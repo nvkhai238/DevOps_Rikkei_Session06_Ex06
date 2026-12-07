@@ -1,0 +1,89 @@
+name: banking
+
+# Start order (depends_on + healthcheck):
+#   core-db healthy -> account-service + transaction-service healthy -> api-gateway
+# Only api-gateway publishes a port to the host; everything else is reachable inside banking-network only.
+
+x-spring-db: &spring-db
+  SPRING_DATASOURCE_URL: jdbc:postgresql://core-db:5432/banking_db
+  SPRING_DATASOURCE_USERNAME: postgres
+  SPRING_DATASOURCE_PASSWORD: postgres
+
+x-actuator-healthcheck: &actuator-healthcheck
+  # busybox wget ships with the Alpine JRE image
+  test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q '\"status\":\"UP\"'"]
+  interval: 5s
+  timeout: 3s
+  retries: 12
+  start_period: 20s
+
+services:
+  core-db:
+    image: postgres:16-alpine
+    container_name: core-db
+    environment:
+      POSTGRES_DB: banking_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      # TCP check: the temporary server used during first init listens on the unix socket only
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d banking_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+    networks:
+      - banking-network
+
+  account-service:
+    build: ./account-service
+    image: account-service:latest
+    container_name: account-service
+    environment:
+      <<: *spring-db
+    healthcheck: *actuator-healthcheck
+    depends_on:
+      core-db:
+        condition: service_healthy
+    networks:
+      - banking-network
+
+  transaction-service:
+    build: ./transaction-service
+    image: transaction-service:latest
+    container_name: transaction-service
+    environment:
+      <<: *spring-db
+      ACCOUNT_SERVICE_URL: http://account-service:8080
+    healthcheck: *actuator-healthcheck
+    depends_on:
+      core-db:
+        condition: service_healthy
+    networks:
+      - banking-network
+
+  api-gateway:
+    build: ./api-gateway
+    image: api-gateway:latest
+    container_name: api-gateway
+    ports:
+      - "80:8080"
+    healthcheck: *actuator-healthcheck
+    depends_on:
+      account-service:
+        condition: service_healthy
+      transaction-service:
+        condition: service_healthy
+    networks:
+      - banking-network
+
+networks:
+  banking-network:
+    name: banking-network
+    driver: bridge
+
+# Named volume: survives "docker compose down" (only "down -v" deletes it)
+volumes:
+  pg-data:
+    name: pg-data

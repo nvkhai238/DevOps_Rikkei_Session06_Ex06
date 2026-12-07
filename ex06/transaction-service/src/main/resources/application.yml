@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: transaction-service
+  # Overridden in containers by SPRING_DATASOURCE_URL / _USERNAME / _PASSWORD
+  datasource:
+    url: jdbc:postgresql://localhost:5432/banking_db
+    username: postgres
+    password: postgres
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+server:
+  port: 8080
+  error:
+    include-message: always
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+# Docker DNS name of account-service inside banking-network (never localhost or a fixed IP)
+account-service:
+  url: ${ACCOUNT_SERVICE_URL:http://account-service:8080}

@@ -1,0 +1,7 @@
+# Build outputs of every service (Gradle build/, Maven target/) and IDE files
+build/
+.gradle/
+target/
+.idea/
+*.iml
+.env

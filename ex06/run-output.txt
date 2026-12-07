@@ -1,0 +1,242 @@
+root@rikkei-lab:/banking-project# chmod +x run.sh
+root@rikkei-lab:/banking-project# ./run.sh
+>>> docker compose down --remove-orphans
+>>> docker compose up -d --build --wait
+ account-service:latest  Built
+ transaction-service:latest  Built
+ api-gateway:latest  Built
+ Network banking-network  Creating
+ Network banking-network  Created
+ Volume pg-data  Creating
+ Volume pg-data  Created
+ Container core-db  Creating
+ Container core-db  Created
+ Container transaction-service  Creating
+ Container account-service  Creating
+ Container transaction-service  Created
+ Container account-service  Created
+ Container api-gateway  Creating
+ Container api-gateway  Created
+ Container core-db  Starting
+ Container core-db  Started
+ Container core-db  Waiting
+ Container core-db  Waiting
+ Container core-db  Healthy
+ Container core-db  Healthy
+ Container transaction-service  Starting
+ Container account-service  Starting
+ Container transaction-service  Started
+ Container account-service  Started
+ Container account-service  Waiting
+ Container transaction-service  Waiting
+ Container transaction-service  Healthy
+ Container account-service  Healthy
+ Container api-gateway  Starting
+ Container api-gateway  Started
+ Container core-db  Waiting
+ Container account-service  Waiting
+ Container transaction-service  Waiting
+ Container api-gateway  Waiting
+ Container core-db  Healthy
+ Container transaction-service  Healthy
+ Container account-service  Healthy
+ Container api-gateway  Healthy
+NAME                  STATUS                    PORTS
+account-service       Up 16 seconds (healthy)   8080/tcp
+api-gateway           Up 5 seconds (healthy)    0.0.0.0:80->8080/tcp, [::]:80->8080/tcp
+core-db               Up 26 seconds (healthy)   5432/tcp
+transaction-service   Up 16 seconds (healthy)   8080/tcp
+>>> Banking system is up: http://localhost/api/v1/...
+root@rikkei-lab:/banking-project# docker inspect -f "{{.Name}} health={{.State.Health.Status}} restarts={{.RestartCount}} started={{.State.StartedAt}}" core-db account-service transaction-service api-gateway
+/core-db health=healthy restarts=0 started=2026-12-07T15:49:00.958661095Z
+/account-service health=healthy restarts=0 started=2026-12-07T15:49:10.710031022Z
+/transaction-service health=healthy restarts=0 started=2026-12-07T15:49:10.721498436Z
+/api-gateway health=healthy restarts=0 started=2026-12-07T15:49:21.518332419Z
+root@rikkei-lab:/banking-project# nmap -p 80,8080,8081,5432 localhost
+Starting Nmap 7.94SVN ( https://nmap.org ) at 2026-12-07 15:50 UTC
+Nmap scan report for localhost (127.0.0.1)
+Host is up (0.000051s latency).
+Other addresses for localhost (not scanned): ::1
+
+PORT     STATE  SERVICE
+80/tcp   open   http
+5432/tcp closed postgresql
+8080/tcp closed http-proxy
+8081/tcp closed blackice-icecap
+
+Nmap done: 1 IP address (1 host up) scanned in 0.05 seconds
+root@external-client:~# nmap -Pn -p 80,8080,8081,5432 172.17.0.2
+Starting Nmap 7.94SVN ( https://nmap.org ) at 2026-12-07 15:49 UTC
+Nmap scan report for 172.17.0.2
+Host is up (0.000041s latency).
+
+PORT     STATE  SERVICE
+80/tcp   open   http
+5432/tcp closed postgresql
+8080/tcp closed http-proxy
+8081/tcp closed blackice-icecap
+MAC Address: E2:4F:5D:58:AB:02 (Unknown)
+
+Nmap done: 1 IP address (1 host up) scanned in 0.09 seconds
+root@external-client:~# curl -s -o /dev/null -w 'GET http://172.17.0.2/api/v1/accounts -> HTTP %{http_code}\n' http://172.17.0.2/api/v1/accounts
+GET http://172.17.0.2/api/v1/accounts -> HTTP 200
+root@external-client:~# curl -s -m 3 http://172.17.0.2:8080/api/v1/accounts || echo "curl :8080 failed (exit $?)"
+curl :8080 failed (exit 7)
+root@external-client:~# curl -s -m 3 http://172.17.0.2:8081/api/v1/transactions || echo "curl :8081 failed (exit $?)"
+curl :8081 failed (exit 7)
+root@rikkei-lab:/banking-project# newman banking-gateway.postman_collection.json
+newman
+
+Banking System
+
+❏ 1. Create accounts
+↳ Create account A
+  POST http://localhost/api/v1/accounts [201 Created, 241B, 388ms]
+  ✓  Create account A: HTTP 201
+  ┌
+  │ '201 Created', {
+  │   accountNumber: '1001001001',
+  │   ownerName: 'Nguyen Van A',
+  │   balance: 5000000,
+  │   createdAt: '2026-12-07T15:49:30.09198
+  │ 0713Z',
+  │   id: 1
+  │ }
+  └
+
+↳ Create account B
+  POST http://localhost/api/v1/accounts [201 Created, 239B, 23ms]
+  ✓  Create account B: HTTP 201
+  ┌
+  │ '201 Created', {
+  │   accountNumber: '2002002002',
+  │   ownerName: 'Tran Thi B',
+  │   balance: 1000000,
+  │   createdAt: '2026-12-07T15:49:30.20699
+  │ 5069Z',
+  │   id: 2
+  │ }
+  └
+
+❏ 2. Query accounts
+↳ Get account A
+  GET http://localhost/api/v1/accounts/1001001001 [200 OK, 236B, 32ms]
+  ✓  Get account A: HTTP 200
+  ┌
+  │ '200 OK', {
+  │   accountNumber: '1001001001',
+  │   ownerName: 'Nguyen Van A',
+  │   balance: 5000000,
+  │   createdAt: '2026-12-07T15:49:30.09198
+  │ 1Z',
+  │   id: 1
+  │ }
+  └
+
+↳ List accounts
+  GET http://localhost/api/v1/accounts [200 OK, 364B, 26ms]
+  ✓  List accounts: HTTP 200
+  ┌
+  │ '200 OK', [
+  │   {
+  │     accountNumber: '1001001001',
+  │     ownerName: 'Nguyen Van A',
+  │     balance: 5000000,
+  │     createdAt: '2026-12-07T15:49:30.091
+  │ 981Z',
+  │     id: 1
+  │   },
+  │   {
+  │     accountNumber: '2002002002',
+  │     ownerName: 'Tran Thi B',
+  │     balance: 1000000,
+  │     createdAt: '2026-12-07T15:49:30.206
+  │ 995Z',
+  │     id: 2
+  │   }
+  │ ]
+  └
+
+❏ 3. Transfers
+↳ Transfer A to B
+  POST http://localhost/api/v1/transactions/transfer [201 Created, 280B, 277ms]
+  ✓  Transfer A to B: HTTP 201
+  ┌
+  │ '201 Created', {
+  │   requestId: 'd0fed733',
+  │   fromAccount: '1001001001',
+  │   toAccount: '2002002002',
+  │   amount: 1500000,
+  │   status: 'COMPLETED',
+  │   createdAt: '2026-12-07T15:49:30.50058
+  │ 1027Z',
+  │   id: 1
+  │ }
+  └
+
+↳ Transfer from missing account
+  POST http://localhost/api/v1/transactions/transfer [404 Not Found, 235B, 48ms]
+  ✓  Transfer from missing account: HTTP 404
+  ┌
+  │ '404 Not Found', {
+  │   timestamp: '2026-12-07T15:49:30.651Z'
+  │ ,
+  │   status: 404,
+  │   error: 'Not Found',
+  │   path: '/api/v1/transactions/transfer'
+  │ 
+  │ }
+  └
+
+↳ Get account A after transfer
+  GET http://localhost/api/v1/accounts/1001001001 [200 OK, 236B, 14ms]
+  ✓  Get account A after transfer: HTTP 200
+  ┌
+  │ '200 OK', {
+  │   accountNumber: '1001001001',
+  │   ownerName: 'Nguyen Van A',
+  │   balance: 3500000,
+  │   createdAt: '2026-12-07T15:49:30.09198
+  │ 1Z',
+  │   id: 1
+  │ }
+  └
+  ✓  Balance of A is 3500000
+
+↳ List transactions
+  GET http://localhost/api/v1/transactions [200 OK, 277B, 139ms]
+  ✓  List transactions: HTTP 200
+  ┌
+  │ '200 OK', [
+  │   {
+  │     requestId: 'd0fed733',
+  │     fromAccount: '1001001001',
+  │     toAccount: '2002002002',
+  │     amount: 1500000,
+  │     status: 'COMPLETED',
+  │     createdAt: '2026-12-07T15:49:30.500
+  │ 581Z',
+  │     id: 1
+  │   }
+  │ ]
+  └
+
+┌─────────────────────────┬────────────────────┬────────────────────┐
+│                         │           executed │             failed │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│              iterations │                  1 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│                requests │                  8 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│            test-scripts │                  8 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│      prerequest-scripts │                  0 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│              assertions │                  9 │                  0 │
+├─────────────────────────┴────────────────────┴────────────────────┤
+│ total run duration: 1088ms                                        │
+├───────────────────────────────────────────────────────────────────┤
+│ total data received: 1.21kB (approx)                              │
+├───────────────────────────────────────────────────────────────────┤
+│ average response time: 118ms [min: 14ms, max: 388ms, s.d.: 131ms] │
+└───────────────────────────────────────────────────────────────────┘

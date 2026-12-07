@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            # Paths are forwarded unchanged: the services expose /api/v1/... themselves
+            - id: account-service
+              uri: http://account-service:8080
+              predicates:
+                - Path=/api/v1/accounts/**
+            - id: transaction-service
+              uri: http://transaction-service:8080
+              predicates:
+                - Path=/api/v1/transactions/**
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
